@@ -1,0 +1,18 @@
+# simulation
+phreeqpython>=1.6
+numpy
+scipy
+xarray
+zarr>=3
+joblib
+pandas
+pyarrow
+matplotlib
+pytest
+# model (PyTorch arm)
+torch
+neuraloperator>=2.0.0
+torchode
+xgboost
+scikit-learn
+wandb

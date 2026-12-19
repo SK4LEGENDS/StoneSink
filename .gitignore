@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+data/erw.zarr/
+data/*.zarr/
+wandb/
+checkpoints/
+.ipynb_checkpoints/

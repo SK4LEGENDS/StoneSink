@@ -1,0 +1,14 @@
+{
+  "reference": "Beerling et al. 2024 PNAS: 15.4 +- 4.1 t CO2/ha over 4 yr",
+  "simulated_4yr_cdr_t_ha_mean": 15.444937507629396,
+  "simulated_4yr_cdr_t_ha_sd_over_weather_seeds": 0.26729575349366724,
+  "within_reference_1sigma": true,
+  "ten_year_single_dose_cdr_t_ha": 13.670358657836914,
+  "ten_year_excess_alkalinity_export_t_co2_ha": 9.925484657287598,
+  "mass_balance_residual_mol_m2": 0.10737037658691406,
+  "mass_balance_cum_export_mol_m2": 24.244956970214844,
+  "topsoil_pH_initial": 5.624415874481201,
+  "topsoil_pH_10yr": 6.493602752685547,
+  "control_topsoil_pH_10yr": 5.049053192138672,
+  "note": "field_factor calibrated on this trial: this is a consistency check, not validation"
+}
