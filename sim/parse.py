@@ -51,5 +51,5 @@ def to_dataset(chem, export, shifts, forcing, cfg, attrs) -> xr.Dataset:
 
 
 # dissolved totals that leave the column with drainage
-SOLUTES = ["Ca", "Mg", "Na", "K", "Si", "Al", "Alk", "DIC"]
+SOLUTES = ["Ca", "Mg", "Na", "K", "Cl", "Si", "Al", "Alk", "DIC"]
 SOLUTE_IDX = [SPECIES.index(s) for s in SOLUTES]

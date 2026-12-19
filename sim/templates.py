@@ -75,7 +75,7 @@ def _rate(name: str) -> str:
 RATES = "RATES\n" + "".join(_rate(n) for n in MINERALS)
 
 SPECIES = [
-    "Ca", "Mg", "Na", "K", "Si", "Al", "Alk", "DIC", "pH",
+    "Ca", "Mg", "Na", "K", "Cl", "Si", "Al", "Alk", "DIC", "pH",
     "Labradorite", "Diopside", "Forsterite",
     "Calcite", "Kaolinite", "Gibbsite", "Sepiolite", "CaX2", "MgX2", "NaX", "KX",
 ]
@@ -86,7 +86,7 @@ PUNCH = """SELECTED_OUTPUT 1
     -reset false
 USER_PUNCH 1
     -headings cell """ + " ".join(SPECIES) + """
-    10 PUNCH CELL_NO, TOT("Ca"), TOT("Mg"), TOT("Na"), TOT("K"), TOT("Si"), TOT("Al")
+    10 PUNCH CELL_NO, TOT("Ca"), TOT("Mg"), TOT("Na"), TOT("K"), TOT("Cl"), TOT("Si"), TOT("Al")
     20 PUNCH ALK, TOT("C(4)"), -LA("H+")
     30 PUNCH KIN("Labradorite"), KIN("Diopside"), KIN("Forsterite")
     40 PUNCH EQUI("Calcite"), EQUI("Kaolinite"), EQUI("Gibbsite"), EQUI("Sepiolite(d)")
