@@ -1,0 +1,13 @@
+split
+train      3392
+monsoon     756
+val         433
+test        419
+157 batches to run
+batch 1/157 ok=32/32 elapsed 2.8 min, eta 438.8 min
+batch 2/157 ok=32/32 elapsed 4.6 min, eta 357.3 min
+batch 3/157 ok=32/32 elapsed 5.9 min, eta 302.3 min
+batch 4/157 ok=32/32 elapsed 8.8 min, eta 334.8 min
+batch 5/157 ok=32/32 elapsed 10.9 min, eta 331.4 min
+batch 6/157 ok=32/32 elapsed 12.3 min, eta 309.3 min
+batch 7/157 ok=32/32 elapsed 14.3 min, eta 305.8 min
