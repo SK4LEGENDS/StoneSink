@@ -77,7 +77,7 @@ RATES = "RATES\n" + "".join(_rate(n) for n in MINERALS)
 SPECIES = [
     "Ca", "Mg", "Na", "K", "Si", "Al", "Alk", "DIC", "pH",
     "Labradorite", "Diopside", "Forsterite",
-    "Calcite", "Kaolinite", "Gibbsite", "CaX2", "MgX2", "NaX", "KX",
+    "Calcite", "Kaolinite", "Gibbsite", "Sepiolite", "CaX2", "MgX2", "NaX", "KX",
 ]
 SPECIES_UNITS = {s: "mol/kgw" for s in SPECIES}
 SPECIES_UNITS.update(pH="-", Alk="eq/kgw")
@@ -89,7 +89,7 @@ USER_PUNCH 1
     10 PUNCH CELL_NO, TOT("Ca"), TOT("Mg"), TOT("Na"), TOT("K"), TOT("Si"), TOT("Al")
     20 PUNCH ALK, TOT("C(4)"), -LA("H+")
     30 PUNCH KIN("Labradorite"), KIN("Diopside"), KIN("Forsterite")
-    40 PUNCH EQUI("Calcite"), EQUI("Kaolinite"), EQUI("Gibbsite")
+    40 PUNCH EQUI("Calcite"), EQUI("Kaolinite"), EQUI("Gibbsite"), EQUI("Sepiolite(d)")
     50 PUNCH MOL("CaX2"), MOL("MgX2"), MOL("NaX"), MOL("KX")
 """
 
@@ -165,6 +165,7 @@ EQUILIBRIUM_PHASES 1-{n}
     Kaolinite 0 0
     Gibbsite 0 0
     Chalcedony 0 0
+    Sepiolite(d) 0 0   # Mg-silicate clay: caps Mg in alkaline, poorly drained soils
 """)
     if inventory and any(v["m0"] > 0 for v in inventory.values()):
         lines = [f"KINETICS 1-{cfg.n_mix}"]

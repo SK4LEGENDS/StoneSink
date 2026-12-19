@@ -184,7 +184,7 @@ def mass_balance(ds, cfg: T.ColumnConfig | None = None) -> dict:
                  + c.sel(species="K")).sum("depth") * L
     exch = (2 * c.sel(species="CaX2") + 2 * c.sel(species="MgX2")
             + c.sel(species="NaX") + c.sel(species="KX")).sum("depth") * L
-    precip = 2 * c.sel(species="Calcite").sum("depth") * L
+    precip = (2 * c.sel(species="Calcite") + 4 * c.sel(species="Sepiolite")).sum("depth") * L
     storage = (dissolved + exch + precip).values
     e = ds["export"]
     exported = (2 * e.sel(species_sol="Ca") + 2 * e.sel(species_sol="Mg")
