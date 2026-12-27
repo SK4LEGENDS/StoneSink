@@ -9,10 +9,8 @@ pandas
 pyarrow
 matplotlib
 pytest
-# model (PyTorch arm)
+# forecasting model
 torch
-neuraloperator>=2.0.0
-torchode
+# baseline
 xgboost
 scikit-learn
-wandb

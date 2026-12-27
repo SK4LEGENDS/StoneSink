@@ -6,3 +6,5 @@ data/*.zarr/
 wandb/
 checkpoints/
 .ipynb_checkpoints/
+data/*.npz
+runs/
