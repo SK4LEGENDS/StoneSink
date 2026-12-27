@@ -37,6 +37,13 @@ def param_hash(params: dict) -> str:
     return hashlib.sha1(json.dumps(params, sort_keys=True).encode()).hexdigest()[:16]
 
 
+def config_overrides(cfg: T.ColumnConfig) -> dict:
+    """Scalar column settings that differ from the defaults (empty for the v1
+    dataset, so its hashes are unchanged)."""
+    base = asdict(T.ColumnConfig())
+    return {k: v for k, v in asdict(cfg).items() if k != "minerals" and v != base[k]}
+
+
 class SimulationError(RuntimeError):
     pass
 
@@ -117,7 +124,7 @@ def run_column(
     attrs.update(
         reapply=int(reapply),
         sim_version=SIM_VERSION,
-        param_hash=param_hash(params),
+        param_hash=param_hash({**params, **config_overrides(cfg)}),
         config=json.dumps({k: v for k, v in asdict(cfg).items() if k != "minerals"}),
         minerals=json.dumps(cfg.minerals),
     )

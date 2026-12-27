@@ -11,3 +11,45 @@ batch 4/157 ok=32/32 elapsed 8.8 min, eta 334.8 min
 batch 5/157 ok=32/32 elapsed 10.9 min, eta 331.4 min
 batch 6/157 ok=32/32 elapsed 12.3 min, eta 309.3 min
 batch 7/157 ok=32/32 elapsed 14.3 min, eta 305.8 min
+batch 8/157 ok=32/32 elapsed 16.6 min, eta 309.6 min
+batch 9/157 ok=32/32 elapsed 18.2 min, eta 298.5 min
+batch 10/157 ok=32/32 elapsed 20.1 min, eta 296.1 min
+batch 11/157 ok=32/32 elapsed 21.5 min, eta 285.0 min
+batch 12/157 ok=32/32 elapsed 23.6 min, eta 285.2 min
+batch 13/157 ok=32/32 elapsed 25.2 min, eta 279.1 min
+batch 14/157 ok=32/32 elapsed 26.1 min, eta 267.1 min
+batch 15/157 ok=32/32 elapsed 28.5 min, eta 269.8 min
+batch 16/157 ok=32/32 elapsed 29.9 min, eta 263.8 min
+batch 17/157 ok=32/32 elapsed 32.2 min, eta 265.5 min
+batch 18/157 ok=32/32 elapsed 34.5 min, eta 266.1 min
+=== resumed 2026-12-23T16:01:49+05:30 ===
+split
+train      3392
+monsoon     756
+val         433
+test        419
+139 batches to run
+batch 1/139 ok=32/32 elapsed 3.4 min, eta 473.5 min
+batch 2/139 ok=32/32 elapsed 5.3 min, eta 361.7 min
+batch 3/139 ok=32/32 elapsed 8.3 min, eta 378.2 min
+batch 4/139 ok=32/32 elapsed 10.8 min, eta 363.2 min
+batch 5/139 ok=32/32 elapsed 12.2 min, eta 326.3 min
+batch 6/139 ok=32/32 elapsed 14.0 min, eta 311.1 min
+batch 7/139 ok=32/32 elapsed 16.1 min, eta 304.4 min
+=== resumed 2026-12-25T15:10:17+05:30 (jobs=8) ===
+split
+train      3392
+monsoon     756
+val         433
+test        419
+132 batches to run
+batch 1/132 ok=32/32 elapsed 6.2 min, eta 809.1 min
+batch 2/132 ok=32/32 elapsed 11.4 min, eta 743.4 min
+batch 3/132 ok=32/32 elapsed 15.3 min, eta 655.8 min
+batch 4/132 ok=32/32 elapsed 20.0 min, eta 640.6 min
+batch 5/132 ok=32/32 elapsed 26.4 min, eta 671.6 min
+batch 6/132 ok=32/32 elapsed 31.5 min, eta 660.7 min
+batch 7/132 ok=32/32 elapsed 36.8 min, eta 656.9 min
+batch 8/132 ok=32/32 elapsed 41.8 min, eta 647.3 min
+batch 9/132 ok=32/32 elapsed 47.5 min, eta 649.8 min
+batch 10/132 ok=32/32 elapsed 53.1 min, eta 648.1 min

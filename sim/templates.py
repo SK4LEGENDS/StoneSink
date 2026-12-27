@@ -108,6 +108,7 @@ class ColumnConfig:
     field_factor: float = 8.0   # lab -> field rate; calibrated to Beerling et al. 2024 PNAS
                                 # (15.4 +- 4.1 t CO2/ha over 4 yr); +-1 sigma ~ 6-10
     dispersivity: float = 0.02  # m
+    integrator: str = "-cvode true"  # KINETICS option; "-runge_kutta 3" is ~2x faster
     minerals: dict = field(default_factory=lambda: MINERALS)
 
     @property
@@ -176,7 +177,7 @@ EQUILIBRIUM_PHASES 1-{n}
                 f"    -parms {v['A0']:.6e} {m['logk_a']} {m['Ea_a']} {m['n_a']} "
                 f"{m['logk_n']} {m['Ea_n']} {cfg.field_factor}"
             )
-        lines.append("    -cvode true")
+        lines.append(f"    {cfg.integrator}")
         blocks.append("\n".join(lines) + "\n")
     blocks.append("PRINT\n    -reset false\n")
     blocks.append(PUNCH)

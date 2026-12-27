@@ -1,7 +1,9 @@
 """Latin hypercube over the five inputs -> joblib -> zarr.
 
-    python -m sim.sweep --n 5000 --jobs 22            # full dataset
+    python -m sim.sweep --n 5000 --jobs 22            # v1 dataset, soil fixed
     python -m sim.sweep --n 64 --out data/pilot.zarr  # pilot
+    python -m sim.sweep --n 5000 --jobs 22 --vary-soil --out data/erw_soil.zarr
+                                                      # v2: + 3 hidden soil properties
 
 Resumable: each 32-run batch is written as one chunk-aligned region and
 flagged in `done`; rerunning skips finished batches.
@@ -24,7 +26,7 @@ from joblib import Parallel, delayed
 from scipy.stats import qmc
 
 from .parse import SOLUTES
-from .runner import SIM_VERSION, SimulationError, param_hash, run_column
+from .runner import SIM_VERSION, SimulationError, config_overrides, param_hash, run_column
 from .templates import SPECIES, ColumnConfig
 from .weather import DAYS_PER_YEAR
 
@@ -40,6 +42,16 @@ RANGES = {
     "app_rate": (0.0, 100.0, False),      # t/ha
     "grain_size": (10.0, 500.0, True),    # um
 }
+# Hidden soil properties (--vary-soil). Names are ColumnConfig fields.
+SOIL_RANGES = {
+    # lab -> field rate multiplier. ASSUMPTION: 10x below to 2x above the value
+    # calibrated to Beerling et al. 2024 (8); test sensitivity to this range.
+    "field_factor": (0.8, 16.0, True),
+    # mol_c/kg: sandy (<3 cmol/kg, Cornell fact sheet 22) to clay/organic (30, NSW DPIRD)
+    "cec": (0.03, 0.30, True),
+    # soil CO2 10-100x atmospheric (Isometric EW model module 1.0): ~0.4-4 %
+    "log_pco2": (-2.4, -1.4, False),
+}
 FORCING = ["rain", "temp", "drainage"]
 
 
@@ -47,10 +59,22 @@ def monsoon_mask(df: pd.DataFrame) -> np.ndarray:
     return ((df.temp >= 22.0) & (df.rainfall >= 1400.0)).to_numpy()
 
 
-def make_params(n: int, seed: int = 20261219) -> pd.DataFrame:
-    u = qmc.LatinHypercube(d=len(RANGES), seed=seed).random(n)
+def soil_config(row) -> ColumnConfig:
+    """Column settings of one parameter row; defaults if soil was not varied.
+
+    Varied-soil runs use Runge-Kutta: on 24 ten-year runs, incl. the 8 fastest
+    dissolving, export matched CVODE within 2e-4 t CO2/ha at half the runtime.
+    """
+    if not hasattr(row, "cec"):
+        return ColumnConfig()
+    return ColumnConfig(integrator="-runge_kutta 3", **{k: float(getattr(row, k)) for k in SOIL_RANGES})
+
+
+def make_params(n: int, seed: int = 20261219, vary_soil: bool = False) -> pd.DataFrame:
+    ranges = {**RANGES, **SOIL_RANGES} if vary_soil else RANGES
+    u = qmc.LatinHypercube(d=len(ranges), seed=seed).random(n)
     cols = {}
-    for j, (k, (lo, hi, log)) in enumerate(RANGES.items()):
+    for j, (k, (lo, hi, log)) in enumerate(ranges.items()):
         cols[k] = np.exp(np.log(lo) + u[:, j] * (np.log(hi) - np.log(lo))) if log else lo + u[:, j] * (hi - lo)
     df = pd.DataFrame(cols).round(4)
     rng = np.random.default_rng(seed + 1)
@@ -66,8 +90,9 @@ def make_params(n: int, seed: int = 20261219) -> pd.DataFrame:
     df["years"] = YEARS
     df["sim_version"] = SIM_VERSION
     df["hash"] = [
-        param_hash(dict(rainfall=a, temp=b, soil_ph=c, app_rate=d, grain_size=e, years=YEARS, seed=int(s), reapply=False))
-        for a, b, c, d, e, s in df[["rainfall", "temp", "soil_ph", "app_rate", "grain_size", "seed"]].itertuples(index=False)
+        param_hash({**{k: getattr(r, k) for k in RANGES}, "years": YEARS, "seed": int(r.seed), "reapply": False,
+                    **config_overrides(soil_config(r))})
+        for r in df.itertuples(index=False)
     ]
     df.index.name = "run"
     return df
@@ -77,7 +102,7 @@ def _one(row) -> tuple:
     t = time.time()
     try:
         ds = run_column(row.rainfall, row.temp, row.soil_ph, row.app_rate, row.grain_size,
-                        years=YEARS, seed=int(row.seed))
+                        years=YEARS, seed=int(row.seed), config=soil_config(row))
         chem = ds["chemistry"].transpose("depth", "week", "species").values
         forc = np.stack([ds[k].values for k in FORCING], -1)
         return True, chem, forc, ds["export"].values, ds["shifts"].values, time.time() - t, ""
@@ -126,6 +151,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=-2)
     ap.add_argument("--out", default=str(ROOT / "data" / "erw.zarr"))
     ap.add_argument("--params", default=None)
+    ap.add_argument("--vary-soil", action="store_true", help="also sample field_factor, cec, log_pco2")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -134,8 +160,9 @@ def main():
     if pq.exists():
         df = pd.read_parquet(pq)
         assert len(df) == args.n, f"{pq} has {len(df)} runs, asked for {args.n}"
+        assert args.vary_soil == ("cec" in df), f"--vary-soil does not match {pq}; use another --out"
     else:
-        df = make_params(args.n)
+        df = make_params(args.n, vary_soil=args.vary_soil)
         df["status"] = "pending"
         df["runtime_s"] = np.nan
         df.to_parquet(pq)
