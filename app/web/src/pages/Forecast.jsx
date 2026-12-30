@@ -2,22 +2,37 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import DataTable from '../components/DataTable.jsx'
 import FanChart, { Legend } from '../components/FanChart.jsx'
+import FarmStage from '../components/FarmStage.jsx'
+import Futures3D from '../components/Futures3D.jsx'
 import YearSlider from '../components/YearSlider.jsx'
 import { readRows, save } from '../lib/csv.js'
 import { fmt, plural, sum } from '../lib/format.js'
+import { Icon, ICONS } from '../lib/icons.jsx'
 import { yearsIn } from '../lib/useForecast.js'
+import low from '../assets/farm-low.webp'
+import middle from '../assets/farm-middle.webp'
+import high from '../assets/farm-high.webp'
 
+const PICTURE = { low, middle, high }
 const FACT = { app_rate: ['Rock dose', 't/ha'], grain_size: ['Grain size', 'µm'], rainfall: ['Yearly rain', 'mm'], temp: ['Temperature', '°C'], lime: ['Lime', 't/ha'], soil_ph: ['Soil pH', ''] }
 const WX = { rain_mm: 'Rain (mm)', temp_c: 'Temperature (°C)', drainage_mm: 'Drainage (mm)' }
 const GROUPS = ['Treated field', 'Untreated plot']
 
 export default function Forecast({ fc }) {
-  const result = useRef(null)
+  const result = useRef(null), row = useRef(null)
+  // on phones the farms sit in a sideways row: keep the chosen one in view
+  useEffect(() => { const b = row.current, a = b?.querySelector('[aria-pressed=true]'); if (a) b.scrollLeft = a.offsetLeft - b.offsetLeft - (b.clientWidth - a.offsetWidth) / 2 }, [fc.setup, fc.input.example])
   // the example runs by itself on the first visit
   useEffect(() => { if (fc.meta && !fc.out && !fc.busy) fc.run() }, [fc.meta])
   const reveal = async done => { if (await done && matchMedia('(max-width:900px)').matches) result.current.scrollIntoView() }
-  return <><div className="head dark"><div className="in"><h1>Forecast a farm</h1>
-    <p className="lead">Pick an example or enter your own farm. The model draws 200 possible ten‑year futures.</p></div></div>
+  return <><div className="head dark"><div className="in pickfarm"><div><h1>Forecast a farm</h1>
+    <p className="lead">Pick an example or enter your own farm. The model draws 200 possible ten‑year futures.</p>
+    {fc.setup && <button type="button" className="btn" onClick={fc.clear}>Start with an empty farm</button>}</div>
+    {fc.setup && <div className="farms" ref={row} role="group" aria-label="Example farms">{fc.setup.examples.map(x =>
+      <button type="button" key={x.id} aria-pressed={fc.input.example === x.id} onClick={() => reveal(fc.pick(x.id))}>
+        {PICTURE[x.id] && <img src={PICTURE[x.id]} alt="" width="960" height="600" />}
+        <span><b>{x.name}</b><small>{Math.round(x.farm.temp)} °C, {Math.round(x.farm.rainfall).toLocaleString('en')} mm rain</small></span></button>)}</div>}
+    </div></div>
     <div className="in tool">
     {!fc.setup ? <div className="msg" role="status">{fc.error || 'Loading the model…'} {fc.error && <button className="btn" onClick={fc.load}>Try again</button>}</div>
       : <div className="work">
@@ -59,12 +74,9 @@ function Inputs({ fc, reveal }) {
   }
   const table = (rows, ks) => [ks, ...rows.map(r => ks.map(k => r[k] ?? ''))]
   return <div className="inputs"><form onSubmit={e => { e.preventDefault(); reveal(fc.run()) }}>
-    <div className="examples" role="group" aria-label="Example farms">
-      {setup.examples.map(x => <button type="button" key={x.id} aria-pressed={input.example === x.id} onClick={() => reveal(fc.pick(x.id))}>{x.name}</button>)}
-      <button type="button" className="quiet" onClick={fc.clear}>Clear all</button>
-    </div>
+    <FarmStage farm={input.farm} />
     <fieldset><legend>1. Farm facts</legend>
-      <div className="facts">{(meta?.farm ?? []).map(k => <label key={k}><span>{FACT[k][0]} <small>{FACT[k][1]}</small></span>
+      <div className="facts">{(meta?.farm ?? []).map(k => <label key={k}><span><Icon d={ICONS[k]} size={19} />{FACT[k][0]} <small>{FACT[k][1]}</small></span>
         <input type="text" inputMode="decimal" value={input.farm[k] ?? ''} onChange={e => edit(p => ({ farm: { ...p.farm, [k]: e.target.value } }))} /></label>)}</div>
     </fieldset>
     <fieldset><legend>2. Water samples</legend>
@@ -98,6 +110,7 @@ function Inputs({ fc, reveal }) {
 function Result({ fc }) {
   const { out: { res, truth, weeks }, used, setUsed } = fc
   const [mode, setMode] = useState('cumulative'), [futures, setFutures] = useState(false), [fixed, setFixed] = useState(false)
+  const [solid, setSolid] = useState(true), [flat, setFlat] = useState(false), three = solid && !flat          // flat: this browser cannot draw 3D
   const net = res.model.target === 'net', word = net ? 'Net removal' : 'Carbon export'
   const D = res.years[used], [lo, , mid, , hi] = D.late
   const truthLate = truth && fmt(sum(truth, 20))
@@ -115,13 +128,16 @@ function Result({ fc }) {
     <div className="verdict dark"><h2 className="answer" aria-live="polite">In years 6 to 10, {net ? 'the rock on this farm will likely remove' : 'this farm’s drainage will likely carry away'} <b>{fmt(lo)} to {fmt(hi)} t CO₂/ha</b>.</h2>
     <p className="note">90% of the futures fall in this range, and the middle one is {fmt(mid)}.{truth && ` The simulator’s true value is ${truthLate}.`} {net
       ? 'Net removal is the treated field minus the same field without rock.' : 'This includes a little carbon the soil would release without rock.'}</p></div>
-    <YearSlider years={res.years} used={used} onChange={setUsed} />
-    <FanChart {...{ years: res.years, used, mode, truth, weeks, futures, fixed }} label={word} />
-    <Legend truth={!!truth} futures={futures} weeks={weeks.length > 0} />
+    <div className="row top3d"><YearSlider years={res.years} used={used} onChange={setUsed} />
+      {!flat && <div className="seg" role="group" aria-label="View">{[[true, '3D futures'], [false, 'Exact chart']].map(([v, t]) => <button key={t} aria-pressed={solid === v} onClick={() => setSolid(v)}>{t}</button>)}</div>}</div>
+    {three ? <><Futures3D {...{ years: res.years, used, mode, truth, fixed }} label={word} onFail={() => setFlat(true)} />
+      <div className="legend"><span><i className="kmid" />One ribbon is one future</span>{truth && <span><i className="ktruth" />Simulator’s true value</span>}<span>Highest totals at the back. Drag to turn.</span></div></>
+      : <><FanChart {...{ years: res.years, used, mode, truth, weeks, futures, fixed }} label={word} />
+        <Legend truth={!!truth} futures={futures} weeks={weeks.length > 0} /></>}
     <div className="row options">
       <div className="seg" role="group" aria-label="Chart shows">{[['cumulative', 'Running total'], ['quarter', 'Each quarter']].map(([m, t]) =>
         <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{t}</button>)}</div>
-      <label className="check"><input type="checkbox" checked={futures} onChange={e => setFutures(e.target.checked)} />Show single futures</label>
+      {!three && <label className="check"><input type="checkbox" checked={futures} onChange={e => setFutures(e.target.checked)} />Show single futures</label>}
       <label className="check"><input type="checkbox" checked={fixed} onChange={e => setFixed(e.target.checked)} />Same scale for every year</label>
     </div>
     <h2>Does more measuring help?</h2>

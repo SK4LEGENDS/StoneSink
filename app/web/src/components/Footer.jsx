@@ -30,9 +30,9 @@ export default function Footer() {
       {GROUPS.map(([name, links]) => <nav key={name} aria-label={name}><h2>{name}</h2>{links.map(([t, to]) => <Link key={to} to={to}>{t}</Link>)}</nav>)}
     </div>
     <div className={'land' + (up ? ' up' : '')} ref={land} aria-hidden="true">
-      <img src={back} alt="" width="2600" height="1000" />
+      <img src={back} alt="" width="2600" height="1000" loading="lazy" />
       <span>stonesink</span>
-      <img src={front} alt="" width="2600" height="1000" />
+      <img src={front} alt="" width="2600" height="1000" loading="lazy" />
     </div>
   </footer>
 }

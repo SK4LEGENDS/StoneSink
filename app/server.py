@@ -69,12 +69,12 @@ def run(req) -> dict:
 
 
 class Handler(BaseHTTPRequestHandler):
-    def send(self, code: int, body, kind="application/json"):
+    def send(self, code: int, body, kind="application/json", keep=False):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
         self.send_header("Content-Type", kind if kind.startswith("font/") else f"{kind}; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", "max-age=31536000, immutable" if keep else "no-store")
         self.end_headers()
         self.wfile.write(data)
 
@@ -94,7 +94,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/scores":
             self.send(200, scores())
         elif f := page_file(path):
-            self.send(200, f.read_bytes(), KINDS[f.suffix])
+            # built files carry a hash in their name, so a new build is a new address
+            self.send(200, f.read_bytes(), KINDS[f.suffix], keep=f.parent.name == "assets")
         elif path in PAGES:
             self.send(503, b"The web page is not built yet. Run: npm --prefix app/web install, "
                            b"then npm --prefix app/web run build", "text/plain")

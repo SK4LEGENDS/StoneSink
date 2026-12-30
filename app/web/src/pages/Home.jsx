@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Hero from '../components/Hero.jsx'
+import Story from '../components/Story.jsx'
 import FanChart from '../components/FanChart.jsx'
 import YearSlider from '../components/YearSlider.jsx'
 import { fmt } from '../lib/format.js'
@@ -18,6 +19,8 @@ export default function Home() {
         {Array.from({ length: 10 }, (_, i) => <i key={i} className={i < 3 ? 'on' : ''}>{i + 1}</i>)}
         <span>Measured</span><span>Forecast</span></div>
     </div></section>
+
+    <Story />
 
     <section className="block"><div className="in try">
       <div><h2>Watch the range narrow as you measure longer</h2><p>Each extra year of samples gives the model more to work with. Drag the slider to see its forecast for one simulated farm.</p></div>

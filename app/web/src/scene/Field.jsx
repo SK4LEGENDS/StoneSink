@@ -5,7 +5,7 @@ import { AIR, DRONE, END } from './glsl.js'
 const ROW = 1.35, NEAR = 15
 
 /** One crop plant: arching leaves around a stem. `along` runs 0 to 1 from stem to tip. */
-function plant(leaves, segments, seed) {
+export function plant(leaves, segments, seed) {
   const pos = [], nor = [], along = [], idx = []
   let r = seed
   const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647
