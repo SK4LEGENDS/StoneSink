@@ -170,15 +170,15 @@ def encode(farm: dict, samples: list[dict], weather: list[dict], years: list[int
             raise InputError(f"Sample row {i + 1}: week must be a whole number from 1 to {MAX_SAMPLES}.")
         t[i] = w - 1                                                   # the model counts weeks from 0
         for j, k in enumerate(names):
-            v = _num(r.get(k), f"Week {int(w)}, {k}")
-            base = k.removeprefix("ctrl_")
+            base, shown = k.removeprefix("ctrl_"), k.replace("ctrl_", "untreated ")
+            v = _num(r.get(k), f"Week {int(w)}, {shown}")
             if base == "pH":
                 if v < 0 or v > 14:
-                    raise InputError(f"Week {int(w)}: {k} is {v:g}; it must be between 0 and 14.")
+                    raise InputError(f"Week {int(w)}: {shown} is {v:g}; it must be between 0 and 14.")
                 c[i, j] = v
             else:
                 if v < 0 and base != "Alk":                            # acid water has negative alkalinity
-                    raise InputError(f"Week {int(w)}: {k} cannot be negative.")
+                    raise InputError(f"Week {int(w)}: {shown} cannot be negative.")
                 c[i, j] = v * UNITS[units][base]
     have = ~np.isnan(c)
     z = np.concatenate([norm.chem(np.where(np.isnan(p), 0.0, p)) for p in np.split(c, len(names) // len(CHEM), 1)], 1)

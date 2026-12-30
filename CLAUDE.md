@@ -35,7 +35,8 @@ forecast/
   train.py            training loop, writes runs/<name>.pt
   evaluate.py         scores on export in years 6-10
   predict.py          one farm's own data -> forecast (old and new checkpoint layouts)
-app/                  local web page: server.py, index.html, examples/
+app/                  local web app: server.py, examples/, make_examples.py, make_hero.py
+  web/                React site (Vite): Home, Forecast, About; built into web/dist (gitignored)
 scripts/phase1_gate.py  simulator check against a published trial
 tests/
 docs/plan/            plan page
@@ -48,6 +49,7 @@ python -m sim.pairs --n 5000 --first 32 --jobs 8 --out data/pairs_pilot   # shor
 python -m forecast.data --pairs data/pairs
 python -m forecast.train --model flow --encoder transformer
 python -m forecast.evaluate --runs flow_transformer_s0
+npm --prefix app/web install && npm --prefix app/web run build   # once, and after page changes
 python app/server.py                      # web app at http://127.0.0.1:8000
 python -m forecast.predict --farm farm.json --samples samples.csv --weather weather.csv
 python -m pytest -q
@@ -77,8 +79,10 @@ python -m pytest -q
 - Do not commit `data/*.zarr`, `data/*.npz` or `runs/`.
 - 1D column only. Free-tier GPU (Kaggle/Colab).
 - **Web app** (`app/`) is a local demo on top of `forecast/predict.py`; it adds no
-  packages and stays on this computer. Example farms come from `val`, never `test` or
-  `monsoon`. After the training table changes, rerun `python app/make_examples.py`.
+  Python packages and stays on this computer. Node is only needed to build the pages. Example farms come from `val`, never `test` or
+  `monsoon`. After the training table changes, rerun `python app/make_examples.py`;
+  after that or a new model, rerun `python app/make_hero.py` and build again. The About page reads
+  `runs/scores_val.json`, or `scores_trial.json` until it exists. Names for the footer: `app/web/src/site.js`.
 
 ## Known assumptions to test
 

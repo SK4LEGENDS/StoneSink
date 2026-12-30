@@ -1,5 +1,6 @@
 """StoneSink web app: a local page on top of forecast/predict.py. No extra packages needed.
 
+    npm --prefix app/web install && npm --prefix app/web run build     # once, and after page changes
     python app/server.py            # then open http://127.0.0.1:8000
 
 It listens on this computer only, and farm data never leaves it.
@@ -19,6 +20,12 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from forecast.data import CHEM  # noqa: E402
 from forecast.predict import WEATHER, InputError, forecast, list_models  # noqa: E402
+from forecast.train import RUNS  # noqa: E402
+
+DIST = HERE / "web" / "dist"
+PAGES = ("/", "/forecast", "/about")
+KINDS = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
+         ".woff2": "font/woff2"}
 
 MAX_BODY = 1_000_000
 ONE_AT_A_TIME = threading.Lock()
@@ -28,6 +35,21 @@ def examples() -> list[dict]:
     order = {"low": 0, "middle": 1, "high": 2}
     files = sorted((HERE / "examples").glob("*.json"), key=lambda p: (order.get(p.stem, 9), p.stem))
     return [{"id": p.stem, **json.loads(p.read_text(encoding="utf-8"))} for p in files]
+
+
+def scores() -> dict:
+    """Validation scores, or the early trial until they exist. Test and monsoon scores are never shown here."""
+    for kind in ("val", "trial"):
+        p = RUNS / f"scores_{kind}.json"
+        if p.exists():
+            return {"kind": kind, **json.loads(p.read_text(encoding="utf-8"))}
+    return {"kind": None}
+
+
+def page_file(path: str) -> Path | None:
+    """The built file for a web path, or None. Never leaves the dist folder."""
+    p = (DIST / ("index.html" if path.rstrip("/") in ("", *PAGES) else path.lstrip("/"))).resolve()
+    return p if p.is_relative_to(DIST.resolve()) and p.is_file() and p.suffix in KINDS else None
 
 
 def run(req) -> dict:
@@ -50,7 +72,7 @@ class Handler(BaseHTTPRequestHandler):
     def send(self, code: int, body, kind="application/json"):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
-        self.send_header("Content-Type", f"{kind}; charset=utf-8")
+        self.send_header("Content-Type", kind if kind.startswith("font/") else f"{kind}; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -67,10 +89,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return
         path = self.path.split("?")[0]
-        if path == "/":
-            self.send(200, (HERE / "index.html").read_bytes(), "text/html")
-        elif path == "/api/setup":
+        if path == "/api/setup":
             self.send(200, {"models": list_models(), "examples": examples(), "chem": CHEM, "weather": WEATHER})
+        elif path == "/api/scores":
+            self.send(200, scores())
+        elif f := page_file(path):
+            self.send(200, f.read_bytes(), KINDS[f.suffix])
+        elif path in PAGES:
+            self.send(503, b"The web page is not built yet. Run: npm --prefix app/web install, "
+                           b"then npm --prefix app/web run build", "text/plain")
         else:
             self.send(404, {"error": "Not found"})
 
