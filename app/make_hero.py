@@ -20,7 +20,7 @@ def main():
     model = list_models()[0]
     r = forecast(model["name"], ex["farm"], ex["samples"], ex["weather"], 5, ex["units"])
     out = {"model": r["model"], "truth": ex["truth"] if ex["target"] == model["target"] else None,
-           "weeks": [s["week"] for s in ex["samples"]],
+           "farm": ex["farm"], "weeks": [s["week"] for s in ex["samples"]],
            "years": [{k: y[k] for k in ("years", "cumulative", "late", "total")} for y in r["years"]]}
     (HERE / "web" / "src" / "hero.json").write_text(json.dumps(out), encoding="utf-8")
     print("saved hero.json from", model["name"])

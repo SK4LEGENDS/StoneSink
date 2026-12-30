@@ -18,9 +18,9 @@ export default function About({ setup }) {
     return () => removeEventListener('scroll', onScroll)
   }, [])
   const old = setup?.models[0]?.target === 'export'
-  return <div className="in about">
-    <h1>About StoneSink</h1>
-    <p className="lead">A deep learning project on one question: how long must we measure a field before we can trust a ten-year carbon forecast?</p>
+  return <><div className="head dark"><div className="in"><h1>About StoneSink</h1>
+    <p className="lead">A deep learning project on one question: how long must we measure a field before we can trust a ten‑year carbon forecast?</p></div></div>
+    <div className="in about">
     <div className="cols">
       <nav className="toc" aria-label="On this page">{SECTIONS.map(([id, t]) => <a key={id} href={'#' + id} aria-current={here === id ? 'true' : undefined}>{t}</a>)}</nav>
       <article>
@@ -67,7 +67,7 @@ export default function About({ setup }) {
           <p><Link className="btn go" to="/forecast">Try the forecast</Link></p></section>
       </article>
     </div>
-  </div>
+  </div></>
 }
 
 const LIMIT = .25, COVER = [.85, .95]

@@ -19,6 +19,7 @@ def get(tmp_path, monkeypatch):
     runs.mkdir()
     (dist / "index.html").write_text("page")
     (dist / "assets" / "a.js").write_text("code")
+    (dist / "assets" / "hills.webp").write_text("image")
     (tmp_path / "secret.js").write_text("secret")
     monkeypatch.setattr(server, "DIST", dist)
     monkeypatch.setattr(server, "RUNS", runs)
@@ -42,6 +43,7 @@ def test_pages_and_assets(get):
     for p in ("/", "/forecast", "/about", "/about/"):
         assert get(p) == (200, "page")
     assert get("/assets/a.js") == (200, "code")
+    assert get("/assets/hills.webp") == (200, "image")
     assert get("/nothing")[0] == 404
 
 

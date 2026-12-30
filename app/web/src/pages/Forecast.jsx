@@ -16,16 +16,16 @@ export default function Forecast({ fc }) {
   // the example runs by itself on the first visit
   useEffect(() => { if (fc.meta && !fc.out && !fc.busy) fc.run() }, [fc.meta])
   const reveal = async done => { if (await done && matchMedia('(max-width:900px)').matches) result.current.scrollIntoView() }
-  return <div className="in tool">
-    <h1>Forecast a farm</h1>
-    <p className="lead">Pick an example or enter your own farm. The model draws 200 possible ten-year futures.</p>
+  return <><div className="head dark"><div className="in"><h1>Forecast a farm</h1>
+    <p className="lead">Pick an example or enter your own farm. The model draws 200 possible ten‑year futures.</p></div></div>
+    <div className="in tool">
     {!fc.setup ? <div className="msg" role="status">{fc.error || 'Loading the model…'} {fc.error && <button className="btn" onClick={fc.load}>Try again</button>}</div>
       : <div className="work">
         <Inputs fc={fc} reveal={reveal} />
         <div className="result" ref={result} aria-busy={fc.busy}>{fc.out ? <Result fc={fc} />
           : <div className="empty"><h2>{fc.busy ? 'Drawing 200 futures…' : 'No forecast yet'}</h2><p>{fc.busy ? 'This takes a few seconds.' : 'Fill in the farm, then choose Run forecast.'}</p></div>}</div>
       </div>}
-  </div>
+  </div></>
 }
 
 function Upload({ label, keys, onRows, onError }) {
@@ -112,9 +112,9 @@ function Result({ fc }) {
   const trueTotal = truth?.map(v => run += v)
   return <div className={fc.busy ? 'busy' : ''}>
     {fc.stale && !fc.busy && <div className="msg" role="status">The farm or model changed after this forecast. Run it again to update.</div>}
-    <h2 className="answer" aria-live="polite">In years 6 to 10, {net ? 'the rock on this farm will likely remove' : 'this farm’s drainage will likely carry away'} <b>{fmt(lo)} to {fmt(hi)} t CO₂/ha</b>.</h2>
+    <div className="verdict dark"><h2 className="answer" aria-live="polite">In years 6 to 10, {net ? 'the rock on this farm will likely remove' : 'this farm’s drainage will likely carry away'} <b>{fmt(lo)} to {fmt(hi)} t CO₂/ha</b>.</h2>
     <p className="note">90% of the futures fall in this range, and the middle one is {fmt(mid)}.{truth && ` The simulator’s true value is ${truthLate}.`} {net
-      ? 'Net removal is the treated field minus the same field without rock.' : 'This includes a little carbon the soil would release without rock.'}</p>
+      ? 'Net removal is the treated field minus the same field without rock.' : 'This includes a little carbon the soil would release without rock.'}</p></div>
     <YearSlider years={res.years} used={used} onChange={setUsed} />
     <FanChart {...{ years: res.years, used, mode, truth, weeks, futures, fixed }} label={word} />
     <Legend truth={!!truth} futures={futures} weeks={weeks.length > 0} />

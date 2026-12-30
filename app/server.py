@@ -24,7 +24,7 @@ from forecast.train import RUNS  # noqa: E402
 
 DIST = HERE / "web" / "dist"
 PAGES = ("/", "/forecast", "/about")
-KINDS = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
+KINDS = {".webp": "image/webp", ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
          ".woff2": "font/woff2"}
 
 MAX_BODY = 1_000_000

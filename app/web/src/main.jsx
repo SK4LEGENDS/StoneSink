@@ -1,4 +1,4 @@
-import '@fontsource-variable/libre-franklin/wght.css'
+import '@fontsource-variable/outfit/wght.css'
 import './styles.css'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
