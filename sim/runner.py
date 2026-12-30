@@ -154,12 +154,13 @@ def _reapply_input(state: np.ndarray, inv0: dict, cfg: T.ColumnConfig) -> str:
 
 # ---------------------------------------------------------------- diagnostics
 
-def cdr_dissolution(ds, cfg: T.ColumnConfig | None = None) -> np.ndarray:
+def cdr_dissolution(ds, cfg: T.ColumnConfig | None = None, ca_mg_only: bool = False) -> np.ndarray:
     """Cumulative CO2 removal potential from mineral dissolution, t CO2/ha.
 
     Cation charge equivalents released by the basalt minerals x 1 mol CO2/eq
     x 44 g/mol, the same accounting basis as soil-based mass balance in
-    field trials (before ocean / downstream losses).
+    field trials (before ocean / downstream losses). ca_mg_only leaves out the
+    Na of labradorite (0.5 eq/mol), as Beerling et al. (2024) count it.
     """
     cfg = cfg or T.ColumnConfig()
     minerals = json.loads(ds.attrs["minerals"])
@@ -176,7 +177,7 @@ def cdr_dissolution(ds, cfg: T.ColumnConfig | None = None) -> np.ndarray:
             n_doses = np.where(ds.week.values > 0, np.floor((ds.week.values - 1) / 52), 0)
             added = dose * n_doses
         dissolved = mol[0] + added - mol
-        eq = eq + dissolved * m["eq"]
+        eq = eq + dissolved * (m["eq"] - (0.5 if ca_mg_only and name == "Labradorite" else 0.0))
     return eq * 0.044 * 10.0  # mol/m2 * kg/mol -> kg/m2 ; x10 -> t/ha
 
 

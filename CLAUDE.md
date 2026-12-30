@@ -35,7 +35,7 @@ forecast/
   train.py            training loop, writes runs/<name>.pt
   evaluate.py         scores on export in years 6-10
   predict.py          one farm's own data -> forecast (old and new checkpoint layouts)
-app/                  local web app: server.py, examples/, make_examples.py, make_hero.py
+app/                  local web app: server.py, examples/, make_examples.py, make_hero.py, make_about.py
   web/                React site (Vite): Home, Forecast, About; built into web/dist (gitignored)
 scripts/phase1_gate.py  simulator check against a published trial
 tests/
@@ -81,12 +81,15 @@ python -m pytest -q
 - **Web app** (`app/`) is a local demo on top of `forecast/predict.py`; it adds no
   Python packages and stays on this computer. Node is only needed to build the pages. Example farms come from `val`, never `test` or
   `monsoon`. After the training table changes, rerun `python app/make_examples.py`;
-  after that or a new model, rerun `python app/make_hero.py` and build again. The About page reads
+  after that or a new model, rerun `python app/make_hero.py` and `python app/make_about.py`, then build again. The About page reads
   `runs/scores_val.json`, or `scores_trial.json` until it exists. Names for the footer: `app/web/src/site.js`.
 
 ## Known assumptions to test
 
-- `field_factor` range 0.8-16 is our choice around the calibrated value 8.
+- `field_factor` range 0.8-16 is our choice around 8, which was matched to the 2023 preprint
+  of Beerling et al. (15.4 +- 4.1 t CO2/ha). The published 2024 figure is 10.5 +- 3.8 (Ca + Mg
+  only) and fits about 5-6, still inside the range. The code default stays 8 because the older
+  datasets used it and their hashes leave out default values.
 - Monitoring settings (visit every 4 weeks, 20 % missed, 10 % noise) are ours.
 - Natural carbonate (57 % of farms, 0.5-10 % CaCO3 below 0.2-1 m) and lime (0-4 t/ha)
   ranges in `sim/pairs.py` are ours. They hide the rock signal in the drainage of many

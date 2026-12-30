@@ -105,8 +105,10 @@ class ColumnConfig:
     log_pco2: float = -2.0      # soil gas CO2 (1 %)
     rho_rock: float = 2900.0    # kg/m3
     roughness: float = 10.0     # BET / geometric surface area
-    field_factor: float = 8.0   # lab -> field rate; calibrated to Beerling et al. 2024 PNAS
-                                # (15.4 +- 4.1 t CO2/ha over 4 yr); +-1 sigma ~ 6-10
+    field_factor: float = 8.0   # lab -> field rate. 8 was matched to the 2023 preprint of
+                                # Beerling et al. (15.4 +- 4.1 t CO2/ha over 4 yr). The published
+                                # PNAS 2024 value is 10.5 +- 3.8 (Ca + Mg only), which fits ~5-6.
+                                # Kept at 8: older datasets used it and their hashes omit defaults.
     dispersivity: float = 0.02  # m
     carb_depth: float = 1.0     # m; soil below this holds carbonate (1.0 = none in the column)
     carb_pct: float = 0.0       # % CaCO3 by weight there

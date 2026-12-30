@@ -1,7 +1,7 @@
 {
-  "reference": "Beerling et al. 2024 PNAS: 15.4 +- 4.1 t CO2/ha over 4 yr",
-  "simulated_4yr_cdr_t_ha_mean": 15.444937171936033,
-  "simulated_4yr_cdr_t_ha_sd_over_weather_seeds": 0.2672934225426532,
+  "reference": "Beerling et al. 2024 PNAS: 10.5 +- 3.8 t CO2/ha over 4 yr, Ca + Mg only",
+  "simulated_4yr_cdr_t_ha_mean": 14.073211105346678,
+  "simulated_4yr_cdr_t_ha_sd_over_weather_seeds": 0.25101045001787,
   "within_reference_1sigma": true,
   "ten_year_single_dose_cdr_t_ha": 13.670358657836914,
   "ten_year_excess_alkalinity_export_t_co2_ha": 9.925484657287598,
@@ -10,5 +10,5 @@
   "topsoil_pH_initial": 5.624415874481201,
   "topsoil_pH_10yr": 6.493603229522705,
   "control_topsoil_pH_10yr": 5.049053192138672,
-  "note": "field_factor calibrated on this trial: this is a consistency check, not validation"
+  "note": "field_factor 8 was matched to the 2023 preprint (15.4 +- 4.1); about 5-6 fits the published value. Consistency check, not validation"
 }

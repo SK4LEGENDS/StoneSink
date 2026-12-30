@@ -44,8 +44,9 @@ RANGES = {
 }
 # Hidden soil properties (--vary-soil). Names are ColumnConfig fields.
 SOIL_RANGES = {
-    # lab -> field rate multiplier. ASSUMPTION: 10x below to 2x above the value
-    # calibrated to Beerling et al. 2024 (8); test sensitivity to this range.
+    # lab -> field rate multiplier. ASSUMPTION: 10x below to 2x above 8, the value
+    # matched to the preprint of Beerling et al.; the published 2024 figure fits ~5-6,
+    # also inside the range. Test sensitivity to this range.
     "field_factor": (0.8, 16.0, True),
     # mol_c/kg: sandy (<3 cmol/kg, Cornell fact sheet 22) to clay/organic (30, NSW DPIRD)
     "cec": (0.03, 0.30, True),
