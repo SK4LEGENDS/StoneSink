@@ -20,9 +20,10 @@ def table(tmp_path):
     rng = np.random.default_rng(0)
     d = dict(run=np.arange(R), chem=rng.lognormal(-7, 1, (R, 520, 8)).astype("f4"),
              flow=rng.random((R, 520)) < 0.6, weather=rng.gamma(2, 10, (R, 520, 3)).astype("f4"),
-             y=rng.gamma(1, 0.2, (R, 40)).astype("f4"), farm=rng.normal(size=(R, 5)).astype("f4"),
-             hidden=rng.normal(size=(R, 3)).astype("f4"), split=np.array(["train"] * 8 + ["val"] * 4))
+             y=rng.gamma(1, 0.2, (R, 40)).astype("f4"), farm=rng.normal(size=(R, 6)).astype("f4"),
+             hidden=rng.normal(size=(R, 5)).astype("f4"), split=np.array(["train"] * 8 + ["val"] * 4))
     d["chem"][..., -1] = rng.uniform(4.5, 8, (R, 520))
+    d["chem_ctrl"] = d["chem"][::-1].copy()
     p = tmp_path / "t.npz"
     np.savez(p, **d)
     return p
@@ -39,12 +40,13 @@ def test_norm_roundtrip(table):
 def test_no_information_after_monitoring_stops(table, years):
     """Scramble everything after the last monitored week: the inputs must not move."""
     f = Farms("train", table=table)
-    a, _ = f.batch(np.arange(8), years, np.random.default_rng(1))
+    a, _ = f.batch(np.arange(8), years, np.random.default_rng(1), control=True)
     f.d["chem"][:, 52 * years:] = 9.9
+    f.d["chem_ctrl"][:, 52 * years:] = 9.9
     f.d["weather"][:, 52 * years:] = 1e4
     f.wx[:, 4 * years:] = 55.0
     f.y[:], f.d["hidden"][:] = -1, 77.0
-    b, _ = f.batch(np.arange(8), years, np.random.default_rng(1))
+    b, _ = f.batch(np.arange(8), years, np.random.default_rng(1), control=True)
     for k in a:
         assert torch.equal(a[k], b[k]), k
 
@@ -97,3 +99,10 @@ def test_flow_learns_a_two_humped_distribution(table):
     m = net.eval().sample({k: v[:1] for k, v in b.items()}, 300, steps=20)[0].mean(1)
     assert 0.3 < (m > 0).float().mean() < 0.7
     assert (m.abs() > 0.6).float().mean() > 0.8
+
+
+def test_untreated_plot_is_hidden_unless_sampled(table):
+    f = Farms("train", table=table)
+    b, _ = f.batch(np.arange(8), 5, np.random.default_rng(4), control=np.arange(8) < 4)
+    assert b["chem_mask"][:4, :, 8:].any() and not b["chem_mask"][4:, :, 8:].any()
+    assert not b["chem"][4:, :, 8:].any()

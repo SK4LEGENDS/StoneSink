@@ -108,6 +108,9 @@ class ColumnConfig:
     field_factor: float = 8.0   # lab -> field rate; calibrated to Beerling et al. 2024 PNAS
                                 # (15.4 +- 4.1 t CO2/ha over 4 yr); +-1 sigma ~ 6-10
     dispersivity: float = 0.02  # m
+    carb_depth: float = 1.0     # m; soil below this holds carbonate (1.0 = none in the column)
+    carb_pct: float = 0.0       # % CaCO3 by weight there
+    lime: float = 0.0           # t/ha CaCO3 already in the plough layer
     integrator: str = "-cvode true"  # KINETICS option; "-runge_kutta 3" is ~2x faster
     minerals: dict = field(default_factory=lambda: MINERALS)
 
@@ -127,6 +130,16 @@ def mineral_inventory(app_rate_t_ha: float, grain_size_um: float, cfg: ColumnCon
         kg = per_kgw * m["frac"]
         inv[name] = dict(m0=kg / m["M"], A0=kg * ssa)
     return inv
+
+
+def initial_calcite(cell: int, cfg: ColumnConfig) -> float:
+    """mol/kgw in 1-based `cell`: soil carbonate below carb_depth plus lime in the plough layer."""
+    kg = 0.0
+    if (cell - 0.5) * cfg.dz > cfg.carb_depth:
+        kg += cfg.carb_pct / 100 * cfg.rho_b / cfg.theta
+    if cell <= cfg.n_mix:
+        kg += cfg.lime * 0.1 / cfg.n_mix / cfg.pore_L
+    return kg / 0.10009
 
 
 def rain_solution(temp_c: float) -> str:
@@ -160,14 +173,14 @@ def setup_input(soil_ph: float, temp_c: float, inventory: dict, cfg: ColumnConfi
 EXCHANGE 1-{n}
     X {x_per_kgw:.5f}
     -equilibrate 1
-EQUILIBRIUM_PHASES 1-{n}
+""" + "".join(f"""EQUILIBRIUM_PHASES {i}
     CO2(g) {cfg.log_pco2} 10
-    Calcite 0 0
+    Calcite 0 {initial_calcite(i, cfg):.6g}
     Kaolinite 0 0
     Gibbsite 0 0
     Chalcedony 0 0
     Sepiolite(d) 0 0   # Mg-silicate clay: caps Mg in alkaline, poorly drained soils
-""")
+""" for i in range(1, n + 1)))
     if inventory and any(v["m0"] > 0 for v in inventory.values()):
         lines = [f"KINETICS 1-{cfg.n_mix}"]
         for name, v in inventory.items():

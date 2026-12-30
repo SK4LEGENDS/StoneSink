@@ -36,7 +36,7 @@ def val_loss(model, farms, dev, repeats=None):
         torch.manual_seed(123)
         for _ in range(repeats):
             for years in range(MAX_YEARS + 1):
-                b, z = farms.batch(np.arange(len(farms)), years, rng)
+                b, z = farms.batch(np.arange(len(farms)), years, rng, control=np.arange(len(farms)) % 2 == 0)
                 tot.append(model.loss(to(b, dev), z.to(dev)).item())
     return float(np.mean(tot))
 
@@ -77,7 +77,8 @@ def train(model="flow", encoder="transformer", epochs=200, batch=128, lr=5e-4, w
         order = rng.permutation(len(tr))
         for i in range(per):
             idx = order[i * batch:(i + 1) * batch]
-            b, z = tr.batch(idx, rng.integers(0, MAX_YEARS + 1, len(idx)), rng)
+            b, z = tr.batch(idx, rng.integers(0, MAX_YEARS + 1, len(idx)), rng,
+                            control=rng.random(len(idx)) < 0.5)      # half the farms have an untreated plot
             loss = net.loss(to(b, dev), z.to(dev))
             opt.zero_grad()
             loss.backward()

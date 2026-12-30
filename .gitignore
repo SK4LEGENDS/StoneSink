@@ -8,3 +8,5 @@ checkpoints/
 .ipynb_checkpoints/
 data/*.npz
 runs/
+data/real/
+data/pairs*/

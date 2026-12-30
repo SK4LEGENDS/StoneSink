@@ -21,17 +21,21 @@ old code is in git history up to commit `c9342d5`.
 
 ```
 sim/                  PHREEQC soil column (templates, runner, parse, weather, sweep)
+  pairs.py            every farm with and without rock; what training data comes from
 data/
-  erw_soil.zarr/          v2 simulations, soil properties varied (gitignored)
-  erw_soil_params.parquet inputs + hash per run (commit this)
-  erw.zarr/, params.parquet   v1, soil fixed; only for trials, never mix with v2
-  forecast.npz            table built from v2 (gitignored)
+  pairs/              shards from sim.pairs (gitignored, made on Kaggle)
+  forecast.npz        table merged from the shards (gitignored)
+  real/               field data for testing, not redistributed (gitignored)
+  erw.zarr, erw_soil.zarr   older simulations without natural alkalinity; do not train on them
+kaggle/               notebooks: simulate_1..4 (CPU), train (GPU)
 forecast/
   data.py             simulations -> table -> noisy monitoring batches
   model.py            encoder (Transformer/GRU), flow-matching generator, Gaussian head
   baselines.py        current rate continues, XGBoost quantiles
   train.py            training loop, writes runs/<name>.pt
   evaluate.py         scores on export in years 6-10
+  predict.py          one farm's own data -> forecast (old and new checkpoint layouts)
+app/                  local web page: server.py, index.html, examples/
 scripts/phase1_gate.py  simulator check against a published trial
 tests/
 docs/plan/            plan page
@@ -40,10 +44,12 @@ docs/plan/            plan page
 ## Commands
 
 ```bash
-python -m sim.sweep --n 5000 --jobs 8 --vary-soil --out data/erw_soil.zarr   # resumable
-python -m forecast.data
+python -m sim.pairs --n 5000 --first 32 --jobs 8 --out data/pairs_pilot   # short local pilot
+python -m forecast.data --pairs data/pairs
 python -m forecast.train --model flow --encoder transformer
 python -m forecast.evaluate --runs flow_transformer_s0
+python app/server.py                      # web app at http://127.0.0.1:8000
+python -m forecast.predict --farm farm.json --samples samples.csv --weather weather.csv
 python -m pytest -q
 ```
 
@@ -54,9 +60,12 @@ python -m pytest -q
 - **Held-out farms.** Tune on `val` only. `test` and `monsoon` are scored once,
   after every choice is fixed (`evaluate --final`).
 - **No peeking.** The model never gets the hidden soil properties
-  (`field_factor`, `cec`, `log_pco2`), weather after monitoring stops, or
+  (`field_factor`, `cec`, `log_pco2`, `carb_depth`, `carb_pct`), weather after monitoring stops, or
   noise-free chemistry. `tests/test_forecast.py` checks this.
-- **Score unseen years.** The headline target is export in years 6-10. The
+- **Heavy runs go on Kaggle**, not the laptop: only tests and short pilots run locally.
+- **Target is net CO2 removal:** treated farm minus its untreated twin, counting carbon
+  from dissolved calcite and stored in new calcite (`sim/pairs.py`).
+- **Score unseen years.** The headline target is net removal in years 6-10. The
   10-year total contains years that were measured.
 - **XGBoost is a baseline row, not the research.** Report it honestly even when
   it wins.
@@ -66,13 +75,17 @@ python -m pytest -q
 - **Claims stay "within this simulator".** Say "we found no prior study", not
   "first".
 - Do not commit `data/*.zarr`, `data/*.npz` or `runs/`.
-- 1D column only. Free-tier GPU (Kaggle/Colab). No web app until after the paper.
+- 1D column only. Free-tier GPU (Kaggle/Colab).
+- **Web app** (`app/`) is a local demo on top of `forecast/predict.py`; it adds no
+  packages and stays on this computer. Example farms come from `val`, never `test` or
+  `monsoon`. After the training table changes, rerun `python app/make_examples.py`.
 
 ## Known assumptions to test
 
 - `field_factor` range 0.8-16 is our choice around the calibrated value 8.
 - Monitoring settings (visit every 4 weeks, 20 % missed, 10 % noise) are ours.
-- Export includes the soil's natural alkalinity. Runs without rock are needed to
-  subtract it (pilot: at most 0.6 t CO2/ha in 10 years).
+- Natural carbonate (57 % of farms, 0.5-10 % CaCO3 below 0.2-1 m) and lime (0-4 t/ha)
+  ranges in `sim/pairs.py` are ours. They hide the rock signal in the drainage of many
+  farms, as in the German lysimeters.
 - Chemistry is stored per kg of water, and dissolution uses a little water, so
   mass balances need the water mass at high CEC (see `tests/test_sim.py`).

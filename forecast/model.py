@@ -20,9 +20,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 N_Q = 40        # quarters in ten years
-N_CHEM = 8      # analytes per drainage sample
+N_CHEM = 16     # 8 analytes from the treated plot + the same 8 from an untreated plot
 N_WEATHER = 3   # rain, temperature, drainage per quarter
-N_FARM = 5      # rock dose, grain size, mean rain, mean temperature, soil pH
+N_FARM = 6      # rock dose, grain size, mean rain, mean temperature, lime, soil pH
 
 
 def sinusoid(x: torch.Tensor, dim: int, max_period: float = 1000.0) -> torch.Tensor:

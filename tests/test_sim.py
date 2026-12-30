@@ -97,3 +97,18 @@ def test_mass_balance_closes_at_soil_corners(cec, pco2, monkeypatch):
     mb = mass_balance(d)
     rain = 0.03e-3 * float(d.shifts.sum()) * cfg.pore_L  # Na + 2 Ca in rain, mol_c/L
     assert abs(mb["residual"][-1] - rain) < 1e-3 * mb["cum_export"][-1]
+
+
+def test_lime_and_carbonate_feed_the_drainage_and_balance():
+    """Natural carbonate raises alkalinity without rock; calcite lost = calcium and carbon gained."""
+    kw = dict(rainfall=1500, temp=15, soil_ph=6.0, app_rate=0, grain_size=100, years=2, seed=3)
+    base = ColumnConfig(integrator="-runge_kutta 3")
+    carb = ColumnConfig(integrator="-runge_kutta 3", carb_depth=0.5, carb_pct=2.0, lime=2.0)
+    a, b = run_column(config=base, **kw), run_column(config=carb, **kw)
+    alk = [float(d["export"].sel(species_sol="Alk").sum()) for d in (a, b)]
+    assert alk[1] > 3 * max(alk[0], 0.05)
+    # lime: 2 t/ha CaCO3 = 2 mol/m2 in the plough layer
+    top = sum(templates.initial_calcite(i, carb) for i in range(1, 5)) * carb.pore_L
+    assert abs(top - 0.2 / 0.10009) < 1e-6
+    r = mass_balance(b, carb)["residual"]
+    assert np.abs(r).max() < 0.02 * 2 * templates.initial_calcite(20, carb) * carb.pore_L

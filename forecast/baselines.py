@@ -18,19 +18,23 @@ def features(b, years: int):
         w = ((g["chem_t"] >= 52 * y) & (g["chem_t"] < 52 * (y + 1)))[..., None] & (g["chem_mask"] > 0)
         n = w.sum(1)
         out.append(np.where(n > 0, (g["chem"] * w).sum(1) / np.maximum(n, 1), np.nan))
-        out.append(n[:, -1:])
+        out.append(n.max(1, keepdims=True))
         out.append(g["weather"][:, 4 * y:4 * y + 4].reshape(len(n), -1))
     return np.concatenate(out, 1)
 
 
-def current_rate(farms, idx, years: int, rng, mon):
-    """Alkalinity of the samples x measured drainage, averaged and carried forward five years."""
+def current_rate(farms, idx, years: int, rng, mon, control=False):
+    """Alkalinity of the samples (minus the untreated plot, if sampled) x drainage, carried forward five years."""
     if years == 0:
         return None
-    b, _ = farms.batch(idx, years, rng, mon)
-    alk = farms.norm.chem_s[0] * np.sinh(b["chem"][..., 0].numpy() * farms.norm.chem_sd[0] + farms.norm.chem_mu[0])
-    m = b["chem_mask"][..., 0].numpy() > 0
-    conc = (alk * m).sum(1) / np.maximum(m.sum(1), 1)                      # eq per litre
+    b, _ = farms.batch(idx, years, rng, mon, control)
+
+    def mean_alk(j):                                                        # eq per litre
+        alk = farms.norm.chem_s[0] * np.sinh(b["chem"][..., j].numpy() * farms.norm.chem_sd[0] + farms.norm.chem_mu[0])
+        m = b["chem_mask"][..., j].numpy() > 0
+        return (alk * m).sum(1) / np.maximum(m.sum(1), 1)
+
+    conc = mean_alk(0) - (mean_alk(8) if control else 0.0)
     litres = farms.d["weather"][idx][:, :52 * years, 2].sum(1) / years      # mm = litres per m2 per year
     return conc * litres * 0.44 * 5
 

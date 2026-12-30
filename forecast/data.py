@@ -1,12 +1,13 @@
 """Simulations -> compact table -> realistic sparse, noisy monitoring data.
 
-    python -m forecast.data          # data/erw_soil.zarr -> data/forecast.npz
+    python -m forecast.data --pairs data/pairs      # -> data/forecast.npz
 
 The table keeps only what a field project could measure at the base of the
-column, plus the target: carbon export per quarter (13 weeks), t CO2/ha.
+column, plus the target: NET CO2 removal per quarter (13 weeks), t CO2/ha,
+treated farm minus its untreated twin (see sim/pairs.py).
 
 What the model sees: farm facts, drainage samples and weather from the
-monitored years. What it never sees: the three hidden soil properties, any
+monitored years. What it never sees: the hidden soil properties, any
 weather after monitoring stops, or the noise-free chemistry.
 """
 from __future__ import annotations
@@ -18,50 +19,32 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-import zarr
 
 ROOT = Path(__file__).resolve().parents[1]
-ZARR = ROOT / "data" / "erw_soil.zarr"
-PARAMS = ROOT / "data" / "erw_soil_params.parquet"
 TABLE = ROOT / "data" / "forecast.npz"
 
 CHEM = ["Alk", "Ca", "Mg", "Na", "K", "Cl", "Si", "pH"]
-FARM = ["app_rate", "log_grain", "rainfall", "temp", "soil_ph"]
-HIDDEN = ["field_factor", "cec", "log_pco2"]
+FARM = ["app_rate", "log_grain", "rainfall", "temp", "lime", "soil_ph"]
+HIDDEN = ["field_factor", "cec", "log_pco2", "carb_depth", "carb_pct"]
 WEEKS, Q_WEEKS, N_Q = 520, 13, 40
 MAX_YEARS = 5
-T_CO2_PER_MOL = 0.44  # mol/m2 alkalinity -> t CO2/ha (44 g/mol, 1 mol CO2 per eq)
 
 
-def build(zpath: Path = ZARR, params: Path = PARAMS, out: Path = TABLE) -> int:
-    g = zarr.open_group(str(zpath), mode="r")
-    df = pd.read_parquet(params)
-    species = [str(s) for s in g["species"][:]]
-    sol = [str(s) for s in g["species_sol"][:]]
-    ci = [species.index(s) for s in CHEM]
-    good = g["done"][:] & g["ok"][:]
-    step = int(g.attrs["batch"])
-    cols = {k: [] for k in ("run", "chem", "flow", "weather", "y", "soil_ph0")}
-    for b in range(0, len(good), step):
-        idx = b + np.flatnonzero(good[b:b + step])
-        if not len(idx):
-            continue
-        sl, keep = slice(b, min(b + step, len(good))), idx - b
-        c = g["chemistry"][sl][keep]                       # run, depth, week, species
-        f = g["forcing"][sl][keep].reshape(len(idx), WEEKS, 7, 3)
-        e = g["export"][sl][keep][..., sol.index("Alk")].astype(np.float64)
-        cols["run"].append(idx)
-        cols["chem"].append(c[:, -1, 1:, :][..., ci])      # base of column, end of each week
-        cols["soil_ph0"].append(c[:, 0, 0, species.index("pH")])
-        cols["flow"].append(g["shifts"][sl][keep] > 0)     # a sample needs draining water
-        cols["weather"].append(np.stack([f[..., 0].sum(2), f[..., 1].mean(2), f[..., 2].sum(2)], -1))
-        cols["y"].append((e * T_CO2_PER_MOL).reshape(len(idx), N_Q, Q_WEEKS).sum(2))
-    d = {k: np.concatenate(v) for k, v in cols.items()}
-    p = df.loc[d["run"]]
-    farm = np.stack([p.app_rate, np.log(p.grain_size), p.rainfall, p.temp, d.pop("soil_ph0")], -1)
-    np.savez_compressed(out, farm=farm.astype(np.float32), hidden=p.reindex(columns=HIDDEN).to_numpy(np.float32),
-                        split=p.split.to_numpy(str), **{k: v if v.dtype == bool or k == "run" else v.astype(np.float32)
-                                                       for k, v in d.items()})
+def build(folders, out: Path = TABLE) -> int:
+    """Merge the shards of sim.pairs (from one or several folders) into one table."""
+    files = {p.name: p for d in folders for p in sorted(Path(d).rglob("shard_*.npz")) if ".tmp" not in p.name}
+    params = next(p for d in folders for p in sorted(Path(d).rglob("params.parquet")))
+    parts = []
+    for f in sorted(files):
+        with np.load(files[f]) as z:
+            if len(z["run"]):
+                parts.append({k: z[k] for k in z.files if k != "failed"})
+    d = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
+    p = pd.read_parquet(params).loc[d["run"]]
+    farm = np.stack([p.app_rate, np.log(p.grain_size), p.rainfall, p.temp, p.lime, d["soil_ph0"]], -1)
+    keep = ("run", "chem", "chem_ctrl", "flow", "weather", "alk", "alk_ctrl")
+    np.savez_compressed(out, y=d["co2"] - d["co2_ctrl"], farm=farm.astype(np.float32),
+                        hidden=p[HIDDEN].to_numpy(np.float32), split=p.split.to_numpy(str), **{k: d[k] for k in keep})
     return len(d["run"])
 
 
@@ -147,8 +130,9 @@ class Farms:
     def __len__(self):
         return len(self.y)
 
-    def batch(self, idx, years, rng, mon: Monitoring = Monitoring()):
-        """years: monitored years per farm (0..5). Returns (inputs, normalised target)."""
+    def batch(self, idx, years, rng, mon: Monitoring = Monitoring(), control=False):
+        """years: monitored years per farm (0..5). control: is an untreated plot sampled too
+        (one flag or one per farm)? Returns (inputs, normalised target)."""
         idx = np.asarray(idx)
         B, n_q = len(idx), MAX_YEARS * 4
         end = np.broadcast_to(np.asarray(years) * 52, (B,))
@@ -156,16 +140,21 @@ class Farms:
         t = rng.integers(0, mon.every_weeks, (B, 1)) + mon.every_weeks * np.arange(n_ev)[None]
         r = idx[:, None]
         seen = (t < end[:, None]) & self.d["flow"][r, t] & (rng.random((B, n_ev)) >= mon.p_missed)
-        c = self.d["chem"][r, t].astype(np.float64)
-        c[..., :-1] *= np.exp(mon.noise * rng.standard_normal(c[..., :-1].shape))
-        c[..., -1] += mon.noise_ph * rng.standard_normal((B, n_ev))
-        have = seen[..., None] & (rng.random(c.shape) >= mon.p_analyte)
+        ctrl = np.broadcast_to(np.asarray(control, bool), (B,))[:, None, None]
+        vals, masks = [], []
+        for key, on in (("chem", True), ("chem_ctrl", ctrl)):
+            c = self.d[key][r, t].astype(np.float64)
+            c[..., :-1] *= np.exp(mon.noise * rng.standard_normal(c[..., :-1].shape))
+            c[..., -1] += mon.noise_ph * rng.standard_normal((B, n_ev))
+            m = seen[..., None] & on & (rng.random(c.shape) >= mon.p_analyte)
+            vals.append(np.where(m, self.norm.chem(c), 0.0))
+            masks.append(m)
         farm = self.d["farm"][idx].copy()
         farm[:, -1] += mon.noise_soil_ph * rng.standard_normal(B)
         wq = np.broadcast_to(np.arange(n_q), (B, n_q))
         inp = {
             "farm": (farm - self.norm.farm_mu) / self.norm.farm_sd,
-            "chem": np.where(have, self.norm.chem(c), 0.0), "chem_mask": have,
+            "chem": np.concatenate(vals, -1), "chem_mask": np.concatenate(masks, -1),
             "chem_t": t, "weather": np.where((wq * 13 < end[:, None])[..., None], self.wx[idx, :n_q], 0.0),
             "weather_t": wq * 13.0 + 6,
         }
@@ -177,9 +166,8 @@ class Farms:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--zarr", type=Path, default=ZARR)
-    ap.add_argument("--params", type=Path, default=PARAMS)
+    ap.add_argument("--pairs", type=Path, nargs="+", default=[ROOT / "data" / "pairs"])
     ap.add_argument("--out", type=Path, default=TABLE)
     a = ap.parse_args()
-    n = build(a.zarr, a.params, a.out)
+    n = build(a.pairs, a.out)
     print(f"{n} farms -> {a.out} ({a.out.stat().st_size / 1e6:.1f} MB)")
